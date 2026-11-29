@@ -808,7 +808,7 @@ async function chooseFormat(t, a, converting = false) {
   const src = extOf(t.path);
   const own = [...new Set([...(a.save && (!a.saveFormats || a.saveFormats.includes(src)) ? [src] : []), ...(a.saveFormats || [])])];
   let conv = [];
-  if (!a.noConvert) try { const r = await api("convert_targets", { path: t.path }); conv = r.targets || []; conv.family = r.family; } catch { /* */ }
+  if (!a.noConvert) try { const r = await api("convert_targets", { path: t.path, utente: 1 }); conv = r.targets || []; conv.family = r.family; } catch { /* */ }
   const list = el("select", { size: 14, id: "fmt-choice", class: "field", style: { width: "100%", minWidth: "340px" } });
   if (own.length) {
     const g = el("optgroup", { label: tr("app.formati_dell_editor") });
@@ -848,7 +848,7 @@ async function convertTo(t, a, target) {
       src = tmp;
     }
     toast(tr("app.conversione_0", extOf(target).toUpperCase()), false, 600000);
-    const { job } = await api("convert", { path: src }, { json: { out: target } });
+    const { job } = await api("convert", { path: src, utente: 1 }, { json: { out: target } });
     const r = await waitJob(job, (p, m) => { if (active === t) $("st-extra").textContent = `${m || tr("app.conversione")} ${Math.round(p * 100)}%`; });
     toast(tr("app.salvato") + baseName(target) + (r?.files ? tr("app.0_file", r.files.length) : r?.cartella ? tr("app.cartella_0", baseName(r.cartella)) : ""));
     updateStatus();

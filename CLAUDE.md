@@ -2146,3 +2146,9 @@ col semipiano, punti sulle quote dei vertici con raggio agganciato al raggio dei
 accettato se ogni vertice sta sul profilo e il volume torna entro il 3%), altrimenti facce complanari unite (UnifySameDomain).
 Provati: anello 2 cilindri + 2 piani, flangia a gradini con smusso 7 facce esatte. LIMITE: fori e cilindri di corpi NON di rivoluzione
 (es. fori in una piastra) restano a strisce piane.
+
+## File Office -> PDF solo su richiesta dell'utente (29/11/2026) - REGOLA
+Ordine di Lorenzo: niente conversioni AUTOMATICHE di Word/Excel/PowerPoint in PDF (Office apre le finestre "Pubblicazione in corso").
+`api/convert` e `api/convert_targets` senza `utente=1` (altri programmi, topi di I Saggi): niente PDF per i file Office, 409 con
+`istruzioni` (convert.ISTRUZIONI_PROGRAMMI, scritte anche in istanza.json). Lo mandano app.js (Salva con nome / Converti in) e cloud.js;
+I Saggi lo manda solo per "Vedi" in un'anteprima. Prova: prove-isaggi/test_office_pdf_solo_utente.py.

@@ -330,7 +330,7 @@ export async function saveToCloud(here = false) {
   let dstack = here && dsvc === svc ? [...stack] : [];
   const srcExt = extOf(t.path);
   const fmtSel = el("select", { class: "field" }, el("option", { value: srcExt }, tr("cloud.0_formato_attuale", srcExt.toUpperCase())));
-  api("convert_targets", { path: t.path }).then(r => (r.targets || []).filter(c => c.ext !== srcExt)
+  api("convert_targets", { path: t.path, utente: 1 }).then(r => (r.targets || []).filter(c => c.ext !== srcExt)
     .forEach(c => fmtSel.append(el("option", { value: c.ext }, `${c.ext.toUpperCase()} - ${c.label}`)))).catch(() => { /* */ });
   const nameIn = el("input", { type: "text", class: "field", value: (t.info?.nome || t.name).replace(/^(.*?)( \(copia[^)]*\))?(\.[^.]+)?$/, "$1") + (srcExt ? "." + srcExt : "") });
   fmtSel.addEventListener("change", () => { nameIn.value = nameIn.value.replace(/\.[^.]+$/, "") + "." + fmtSel.value; });
@@ -402,7 +402,7 @@ async function prepareSource(t, fmt, name) {
   if (fmt === extOf(src)) return src;
   toast(tr("cloud.conversione_0", fmt.toUpperCase()), false, 600000);
   const out = (await api("temp_path", { name: name.replace(/\.[^.]+$/, "") + "." + fmt })).path;
-  const { job } = await api("convert", { path: src }, { json: { out } });
+  const { job } = await api("convert", { path: src, utente: 1 }, { json: { out } });
   const r = await waitJob(job, (p, m) => { $("st-extra").textContent = `${m || tr("cloud.conversione")} ${Math.round(p * 100)}%`; });
   $("st-extra").textContent = "";
   if (r?.files?.length > 1 || r?.cartella) throw new Error(tr("cloud.questo_formato_produce_piu_file"));
