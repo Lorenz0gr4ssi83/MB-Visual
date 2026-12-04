@@ -80,6 +80,25 @@ EXCEL_FMT = {"xlsx": 51, "xlsm": 52, "xlsb": 50, "xls": 56, "csv": 62, "ods": 60
 PPT_FMT = {"pptx": 24, "ppt": 1, "pptm": 25, "ppsx": 28, "potx": 26, "odp": 35, "pdf": 32, "xps": 33, "png": 18, "jpg": 17, "rtf": 6, "mp4": 39}
 
 
+# Word/Excel/PowerPoint -> PDF: Office apre le finestre "Pubblicazione in corso" sullo schermo. Ordine di Lorenzo
+# (29/11/2026): niente conversioni AUTOMATICHE dei file Office in PDF (altri programmi, script, controlli a ogni
+# revisione...). Da api/convert si fanno solo se la richiesta dice che l'ha chiesta l'utente (`utente=1`): lo mandano
+# "Salva con nome"/"Converti in..." e il cloud di MB Desk, e chi apre "Vedi" in un'anteprima. Gli altri ricevono 409.
+OFFICE_FAMILIES = ("word", "sheet", "slides")
+ISTRUZIONI_PROGRAMMI = (
+    "Regola di Lorenzo per i topi e per gli altri programmi: non chiedere a MB Desk (/api/convert) di convertire file "
+    "Word, Excel o PowerPoint in PDF. Office aprirebbe le finestre 'Pubblicazione in corso' sullo schermo di Lorenzo: "
+    "MB Desk rifiuta queste richieste (409). Per leggere un file Office usa il testo (txt, csv, md) o il file stesso "
+    "(docx/xlsx/pptx sono zip di XML). Il PDF di un file Office si fa solo quando Lorenzo apre 'Vedi' in un'anteprima: "
+    "solo allora la richiesta porta utente=1.")
+
+
+def office_to_pdf(src: str, out: str) -> bool:
+    """La conversione apre Word/Excel/PowerPoint per fare un PDF (le finestre "Pubblicazione in corso")."""
+    ext = Path(src).suffix.lower().lstrip(".")
+    return FAMILY_OF.get(ext) in OFFICE_FAMILIES and Path(out).suffix.lower() == ".pdf"
+
+
 def _label(l: str) -> str:
     if not l.startswith("srv_convert."):
         return l
@@ -87,10 +106,13 @@ def _label(l: str) -> str:
     return tr(key) + extra
 
 
-def targets(path: str) -> dict:
+def targets(path: str, utente: bool = True) -> dict:
+    """Formati di destinazione. utente=False (altri programmi): niente PDF per i file Office (vedi office_to_pdf)."""
     ext = Path(path).suffix.lower().lstrip(".")
     fam = FAMILY_OF.get(ext)
     lst = [{"ext": e, "label": _label(l)} for e, l in TARGETS.get(fam, []) if e != ext or fam in ("pdf",)]
+    if not utente and fam in OFFICE_FAMILIES:
+        lst = [x for x in lst if x["ext"] != "pdf"]
     if not _oda():  # DWG solo con ODA File Converter installato
         lst = [x for x in lst if x["ext"] != "dwg"]
     return {"ok": True, "family": fam, "targets": lst}

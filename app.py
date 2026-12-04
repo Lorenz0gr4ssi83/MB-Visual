@@ -1,4 +1,4 @@
-﻿"""MB Desk - avvio dell'applicazione desktop.
+"""MB Desk - avvio dell'applicazione desktop.
 
 Uso:  MBVisual.exe [file ...]       (oppure: python app.py [file ...])
       "MB Desk.exe" --migliora <foto> <uscita.png> [2|3|4] [--disegno] [--anche-lenta]
@@ -28,7 +28,7 @@ elif sys.platform == "darwin" and getattr(sys, "frozen", False) and not sys.stde
     import datetime
     print(f"--- avvio {datetime.datetime.now():%Y-%m-%d %H:%M:%S} {sys.argv}")
 
-VERSION = "1.6.28"
+VERSION = "1.6.29"
 
 # percorsi e nomi lunghi (oltre 260 caratteri) in tutto il processo, anche nei processi di lavoro avviati dall'app
 from mbvisual import longpath  # noqa: E402
@@ -220,6 +220,12 @@ def _edge_app(url: str) -> bool:
 INSTANCE = DATA_DIR / "istanza.json"  # porta e token della copia aperta: un doppio clic su un file le consegna il file
 
 
+def _convert_rule() -> str:
+    """Regola per i programmi che leggono istanza.json (i topi di I Saggi): niente file Office -> PDF da api/convert."""
+    from mbvisual.convert import ISTRUZIONI_PROGRAMMI
+    return ISTRUZIONI_PROGRAMMI
+
+
 def _hand_off(files) -> bool:
     """MB Desk e' gia' aperto: gli si consegnano i file (li apre lui, in primo piano) e questo avvio finisce."""
     try:
@@ -297,7 +303,7 @@ def main():
     mbserver.ON_OPEN = _bring_front(window)
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        INSTANCE.write_text(json.dumps({"port": port, "token": TOKEN, "pid": os.getpid()}), encoding="utf-8")
+        INSTANCE.write_text(json.dumps({"port": port, "token": TOKEN, "pid": os.getpid(), "istruzioni": [_convert_rule()]}, ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass
 

@@ -7068,6 +7068,7 @@
  "srv_cloud.verifica_dell_accesso": "Verifica dell'accesso...",
  "srv_convert.compressione": "Compressione",
  "srv_convert.conversione_corso": "Conversione in corso",
+ "srv_convert.office_pdf_solo_utente": "Per altri programmi MB Desk non converte i file Word, Excel e PowerPoint in PDF: Office aprirebbe le finestre \"Pubblicazione in corso\". Si fa solo su richiesta dell'utente.",
  "srv_convert.conversione_libreoffice_non_riuscita": "Conversione con LibreOffice non riuscita",
  "srv_convert.csv_tabelle_file_zip": "CSV (tabelle in un file zip)",
  "srv_convert.disegno_dwg": "Disegno DWG (con ODA File Converter)",

@@ -371,14 +371,23 @@ class Handler(BaseHTTPRequestHandler):
         self._json(cadedit.save(self._path(qs), b["out"], b.get("edits") or {}))
 
     # ------------------------------------------------------------ "Salva con nome" in altri formati
+    # utente=1 = conversione chiesta dall'utente (finestra di MB Desk, "Vedi" in un'anteprima); senza, i file Office
+    # non si convertono in PDF (convert.office_to_pdf: Office aprirebbe le finestre "Pubblicazione in corso")
     def api_convert_targets(self, qs):
         from . import convert
-        self._json(convert.targets(self._path(qs)))
+        r = convert.targets(self._path(qs), utente=_q(qs, "utente") == "1")
+        if _q(qs, "utente") != "1":
+            r["istruzioni"] = convert.ISTRUZIONI_PROGRAMMI
+        self._json(r)
 
     def api_convert(self, qs):
         from . import convert
         out = self._body_json()["out"]
-        self._json({"ok": True, "job": jobs.start(convert.convert, self._path(qs), out)})
+        src = self._path(qs)
+        if convert.office_to_pdf(src, out) and _q(qs, "utente") != "1":
+            return self._json({"ok": False, "office_pdf": True, "errore": t("srv_convert.office_pdf_solo_utente"),
+                               "istruzioni": convert.ISTRUZIONI_PROGRAMMI}, 409)
+        self._json({"ok": True, "job": jobs.start(convert.convert, src, out)})
 
     # ------------------------------------------------------------ miglioramento foto (Real-ESRGAN) e creazione di immagini
     # (Stable Diffusion) dell'editor di immagini, anche per altri programmi (mbvisual/immagini.py). Lavori come api/convert.
