@@ -2152,3 +2152,9 @@ Ordine di Lorenzo: niente conversioni AUTOMATICHE di Word/Excel/PowerPoint in PD
 `api/convert` e `api/convert_targets` senza `utente=1` (altri programmi, topi di I Saggi): niente PDF per i file Office, 409 con
 `istruzioni` (convert.ISTRUZIONI_PROGRAMMI, scritte anche in istanza.json). Lo mandano app.js (Salva con nome / Converti in) e cloud.js;
 I Saggi lo manda solo per "Vedi" in un'anteprima. Prova: prove-isaggi/test_office_pdf_solo_utente.py.
+
+## Librerie mancanti nella build (04/12/2026, 1.6.30) - REGOLA
+La 1.6.29, costruita da un'altra sessione con una copia di ui/vendor SENZA le cartelle "dist" e "build", non apriva IFC, NWD, STEP, PDF,
+DWG, Excel... ed era finita in "App per PC". Ora `tools/check_vendor.py` ferma build_portable.py (prima della build, sulla build finita e
+prima di pubblicare) se manca un file di ui/vendor citato dal codice. ui/vendor si copia SEMPRE per intero (mai escludere dist/build).
+Prima di pubblicare aprire nella build vera almeno un IFC, un NWD, uno STEP, un DWG e un PDF.

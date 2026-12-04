@@ -28,6 +28,8 @@ PUBLISH = ROOT / "App per PC"  # cartella su OneDrive da cui gli altri PC si agg
 def publish(final: Path, info: dict) -> None:
     """Copia la build in "App per PC"; versione.json per ultimo, quando tutti i file sono gia' al loro posto."""
     sys.path.insert(0, str(ROOT / "tools"))
+    import check_vendor
+    check_vendor.check(final / "_internal" / "ui")  # mai distribuire una build senza librerie (1.6.29)
     from synctree import sync_tree
     PUBLISH.mkdir(exist_ok=True)
     (PUBLISH / "versione.json").unlink(missing_ok=True)
@@ -108,6 +110,8 @@ def main() -> int:
         publish(final, info)
         return 0
     sys.path.insert(0, str(ROOT / "tools"))
+    import check_vendor
+    check_vendor.check(ROOT / "ui")
     import cloud_secrets
     cloud_secrets.write(ROOT)  # ID dei client OAuth (Accedi con Google), fuori da git
     import fetch_image_engines
@@ -169,6 +173,7 @@ def main() -> int:
         shutil.copytree(oo, out / "_internal" / "onlyoffice")
     else:
         print("ATTENZIONE: ONLYOFFICE non trovato in", oo, "- Word/Excel/PowerPoint useranno gli editor semplici")
+    check_vendor.check(out / "_internal" / "ui")
     copy_ocp(out / "_internal")
     # lettore Navisworks (nwd2mbv.exe) se compilato
     nav = Path.home() / ".mbvisual" / "nwd" / "nwd2mbv.exe"
