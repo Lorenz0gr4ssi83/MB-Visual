@@ -2165,3 +2165,11 @@ estesa di longpath: MinGW prendeva il "?" per un jolly -> `_dowildcard = 0`; std
 scrittura da un altro programma (mancava FILE_SHARE_WRITE). Le correzioni alla libreria stanno in `tools/nwd2mbv/patch_reader.py`,
 applicate da build.sh/build_mac.sh. Collaudo: `python tests/test_nwd.py <file.nwd>` (6 prove: percorsi fino a 773 caratteri, rete, in uso).
 Provati 25 NWD/NWF veri dell'utente fino a 156 MB. Un lettore esterno nuovo va SEMPRE provato con percorsi lunghi e di rete.
+
+## NWD enormi (04/12/2026, 1.6.32)
+Oltre 20 milioni di triangoli (stima fatta prima di leggere) nwd2mbv scrive in modo "big": vertici in comune, triangoli senza area tolti, un
+pezzo per nodo e colore, proprieta' in modello.props con indice modello.pidx. navis.js `bigGeometry` legge la geometria a blocchi da 256 MB
+(un ArrayBuffer oltre 2 GB non e' ammesso), unisce per colore blocco per blocco, ombreggiatura per faccia (niente normali); proprieta' lette
+alla selezione (`lazyProps`). La lettura e' un lavoro (`mbvisual/navis.py`), prima la richiesta unica poteva superare i 5 minuti di Edge.
+Cache TEMP/navisworks max 20 GB. Provati: 1399 ... X_00001 (63 M triangoli, 107 s; prima errore), UMMLULU TOTAL (54 M, 52 s; prima pagina ferma).
+Collaudo di tutti i formati del 04/12/2026: 925 su 949 (17 vogliono LibreOffice, 7 noti come impossibili).

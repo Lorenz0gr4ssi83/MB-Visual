@@ -147,6 +147,28 @@ int main(int argc, char **argv) {
     props << "{";
     meshes << "[";
     bool firstNode = true, firstProp = true, firstMesh = true;
+    // modelli enormi (oltre BIG triangoli): vertici in comune tra i triangoli (il visualizzatore li ombreggia senza normali),
+    // un solo pezzo per nodo e colore, proprieta' in un file a parte (.props + indice .pidx) lette solo a richiesta
+    constexpr uint64_t BIG = 20'000'000;
+    bool big = false;
+    std::ofstream propsFile;
+    uint64_t propsPos = 0;
+    std::vector<double> propsIndex; // per nodo: inizio e lunghezza in byte
+    auto estimate = [](const nwd::Model &model) {
+      uint64_t n = 0;
+      for (const auto &inst : model.instances) {
+        if (inst.geometry_reference == nwd::none || inst.geometry_reference >= model.geometry_references.size()) continue;
+        auto gi = model.geometry_references[inst.geometry_reference].geometry;
+        if (gi == nwd::none || gi >= model.geometries.size()) continue;
+        const auto &g = model.geometries[gi];
+        if (g.type == 94) n += std::max(g.strip_indices.size(), g.coordinate_indices.size());
+      }
+      return n;
+    };
+    auto setBig = [&](uint64_t n) {
+      big = n > BIG;
+      if (big) propsFile.open(std::filesystem::path(prefix).concat(".props"), std::ios::binary);
+    };
     uint64_t nodeBase = 0, triangles = 0, skipped = 0;
 
     auto flushFloats = [&] {
@@ -155,7 +177,7 @@ int main(int argc, char **argv) {
       w.fbuf.clear();
     };
     // mesh: posizioni (gia' trasformate) + indici locali; nel file prima le posizioni, poi gli indici
-    auto emit = [&](uint64_t node, const char *kind, const std::vector<float> &pos, const std::vector<uint32_t> &idx,
+    auto put = [&](uint64_t node, const char *kind, const std::vector<float> &pos, const std::vector<uint32_t> &idx,
                     const float *rgb, float alpha) {
       if (pos.empty()) return;
       uint64_t po = w.floats + w.ints;
@@ -168,6 +190,25 @@ int main(int argc, char **argv) {
              << pos.size() / 3 << "],\"i\":[" << io * 4 << "," << idx.size() << "],\"c\":[" << num(rgb[0]) << ","
              << num(rgb[1]) << "," << num(rgb[2]) << "],\"a\":" << num(alpha) << "}";
       firstMesh = false;
+    };
+    struct { uint64_t node = 0; std::string kind; std::vector<float> pos; std::vector<uint32_t> idx; std::array<float, 4> c{}; } pend;
+    auto flushPending = [&] {
+      if (!pend.pos.empty()) put(pend.node, pend.kind.c_str(), pend.pos, pend.idx, pend.c.data(), pend.c[3]);
+      pend.pos.clear();
+      pend.idx.clear();
+    };
+    auto emit = [&](uint64_t node, const char *kind, const std::vector<float> &pos, const std::vector<uint32_t> &idx,
+                    const float *rgb, float alpha) {
+      if (!big) return put(node, kind, pos, idx, rgb, alpha);
+      if (pos.empty() || idx.empty()) return;
+      std::array<float, 4> c{rgb[0], rgb[1], rgb[2], alpha};
+      if (pend.node != node || pend.kind != kind || pend.c != c || pend.pos.size() > 12'000'000) {
+        flushPending();
+        pend.node = node; pend.kind = kind; pend.c = c;
+      }
+      auto base = static_cast<uint32_t>(pend.pos.size() / 3);
+      pend.pos.insert(pend.pos.end(), pos.begin(), pos.end());
+      for (auto i : idx) pend.idx.push_back(base + i);
     };
 
     // esporta un modello: gerarchia, proprieta' e geometria; rootParent = nodo che lo contiene (-1 = nessuno)
@@ -211,7 +252,14 @@ int main(int argc, char **argv) {
             } catch (...) {
             }
           }
-          if (any) {
+          if (any && big) {
+            std::string txt = "[" + one.str() + "]";
+            propsIndex.resize((nodeBase + p + 1) * 2, 0.0);
+            propsIndex[(nodeBase + p) * 2] = static_cast<double>(propsPos);
+            propsIndex[(nodeBase + p) * 2 + 1] = static_cast<double>(txt.size());
+            propsFile.write(txt.data(), static_cast<std::streamsize>(txt.size()));
+            propsPos += txt.size();
+          } else if (any) {
             props << (firstProp ? "" : ",") << "\"" << nodeBase + p << "\":[" << one.str() << "]";
             firstProp = false;
           }
@@ -263,14 +311,23 @@ int main(int argc, char **argv) {
             std::unordered_map<uint32_t, uint32_t> remap;
             remap.reserve(tri.size());
             for (auto slot : tri) {
+              uint32_t ci = g.coordinate_indices.empty() ? slot : g.coordinate_indices[slot];
+              if (big) slot = ci;
               auto it = remap.find(slot);
               if (it == remap.end()) {
-                uint32_t ci = g.coordinate_indices.empty() ? slot : g.coordinate_indices[slot];
                 transform(m, s, &g.coordinates[ci * 3], t);
                 pos.insert(pos.end(), t, t + 3);
                 it = remap.emplace(slot, static_cast<uint32_t>(pos.size() / 3 - 1)).first;
               }
               idx.push_back(it->second);
+            }
+            if (big) { // triangoli senza area (strisce): via
+              size_t o = 0;
+              for (size_t k = 0; k + 2 < idx.size(); k += 3) {
+                auto a = idx[k], b = idx[k + 1], c = idx[k + 2];
+                if (a != b && b != c && a != c) { idx[o] = a; idx[o + 1] = b; idx[o + 2] = c; o += 3; }
+              }
+              idx.resize(o);
             }
             triangles += idx.size() / 3;
             emit(node, "t", pos, idx, rgb, alpha);
@@ -382,6 +439,10 @@ int main(int argc, char **argv) {
         if (pn.model == nwd::none && !pn.status.empty() && pn.status != "loaded")
           std::cerr << "riferimento non caricato: " << pn.requested_path << " (" << pn.status << ")\n";
       }
+      uint64_t est = 0;
+      for (const auto &pn : project.nodes)
+        if (pn.model != nwd::none && pn.source != nwd::none) est += estimate(project.sources[pn.source].scene->models[pn.model]);
+      setBig(est);
       for (nwd::Id id = 0; id < project.nodes.size(); ++id) {
         const auto &pn = project.nodes[id];
         if (pn.model == nwd::none || pn.source == nwd::none) continue;
@@ -394,17 +455,27 @@ int main(int argc, char **argv) {
       options.threads = 4;
       nwd::Document document(input, options);
       auto scene = document.read_scene();
+      uint64_t est = 0;
+      for (const auto &model : scene.models) est += estimate(model);
+      setBig(est);
       for (const auto &model : scene.models) {
         const double s = model.meters_per_unit > 0 ? model.meters_per_unit : 1.0;
         exportModel(model, -1, s, [&](const nwd::Instance &inst, size_t) { return nwd::world_matrix(model, inst); });
       }
+    }
+    flushPending();
+    if (big) {
+      propsFile.close();
+      propsIndex.resize(nodeBase * 2, 0.0);
+      std::ofstream pi(std::filesystem::path(prefix).concat(".pidx"), std::ios::binary);
+      pi.write(reinterpret_cast<const char *>(propsIndex.data()), static_cast<std::streamsize>(propsIndex.size() * 8));
     }
     nodes << "]";
     props << "}";
     meshes << "]";
     w.bin.close();
     std::ofstream js(std::filesystem::path(prefix).concat(".json"), std::ios::binary);
-    js << "{\"version\":1,\"models\":" << modelCount << ",\"triangles\":" << triangles << ",\"skipped\":" << skipped
+    js << "{\"version\":1,\"big\":" << (big ? 1 : 0) << ",\"models\":" << modelCount << ",\"triangles\":" << triangles << ",\"skipped\":" << skipped
        << ",\"nodes\":" << nodes.str() << ",\"props\":" << props.str() << ",\"meshes\":" << meshes.str() << "}";
     std::cout << "ok " << modelCount << " modelli, " << nodeBase << " nodi, " << triangles << " triangoli, "
               << skipped << " elementi saltati\n";

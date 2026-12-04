@@ -552,7 +552,7 @@ export async function mount(ctx) {
       if (!m.isMesh || saved.has(m)) return;
       saved.set(m, m.material);
       // modelli uniti (Navisworks grandi): la copia dell'elemento si mostra sopra il blocco unito
-      if (m.userData.proxy) { m.visible = true; if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals(); }
+      if (m.userData.proxy) { m.visible = true; if (!m.geometry.attributes.normal && !m.material?.flatShading) m.geometry.computeVertexNormals(); }
       const mk = mt => { const c = mt.clone(); c.emissive = selColor; c.emissiveIntensity = 0.55; if (m.userData.proxy) { c.polygonOffset = true; c.polygonOffsetFactor = -2; c.polygonOffsetUnits = -2; } return c; };
       m.material = Array.isArray(m.material) ? m.material.map(mk) : mk(m.material);
     });

@@ -525,24 +525,9 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True, "path": str(d / Path(_q(qs, "name", "file")).name)})
 
     def api_nwd_convert(self, qs):
-        # Navisworks senza Navisworks: nwd2mbv scrive gerarchia/proprieta' (json) e geometria (bin) in una cache
-        import hashlib
-        p = self._path(qs)
-        exe = find_nwd2mbv()
-        if not exe:
-            raise RuntimeError(t("srv_server.lettore_navisworks_non_incluso_questa"))
-        st = os.stat(p)
-        # nella chiave anche la data del lettore: un lettore aggiornato rifa' la conversione
-        key = hashlib.sha1(f"{p}|{st.st_size}|{st.st_mtime}|{os.path.getmtime(exe)}".encode()).hexdigest()[:16]
-        out = TEMP_DIR / "navisworks" / key
-        out.mkdir(parents=True, exist_ok=True)
-        prefix = out / "modello"
-        if not (prefix.with_suffix(".json")).exists():
-            r = subprocess.run([exe, p, str(prefix)], capture_output=True, timeout=1800, creationflags=NO_WINDOW)
-            if r.returncode != 0 or not prefix.with_suffix(".json").exists():
-                msg = (r.stderr or r.stdout).decode("utf-8", "replace").strip()[-400:]
-                raise RuntimeError(t("srv_server.lettura_file_navisworks_non_riuscita") + (msg or f"codice {r.returncode}"))
-        self._json({"ok": True, "json": str(prefix.with_suffix(".json")), "bin": str(prefix.with_suffix(".bin"))})
+        # Navisworks senza Navisworks (mbvisual/navis.py): lavoro in background, i modelli grandi richiedono minuti
+        from . import navis
+        self._json({"ok": True, "job": jobs.start(navis.read, self._path(qs))})
 
     # ------------------------------------------------------------ nuvole di punti (mbvisual/pointcloud.py)
     def api_pc_open(self, qs):

@@ -7965,6 +7965,7 @@
  "srv_server.licenza_non_attiva": "Lizenz nicht aktiv",
  "srv_server.modifiche_si_applicano_solo_copia": "Änderungen gelten nur für die Arbeitskopie",
  "srv_server.non_autorizzato": "nicht autorisiert",
+ "srv_server.nwd_avanzamento": "Navisworks-Datei wird gelesen: {0} MB Geometrie",
  "srv_server.operazione_sconosciuta": "unbekannter Vorgang",
  "srv_server.pagina_n_tot": "Seite {n} von {tot}",
  "srv_server.percorso_mancante": "Pfad fehlt",
