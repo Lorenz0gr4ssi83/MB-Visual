@@ -19,11 +19,11 @@ try:
         time.sleep(1)
     i = json.load(open(f, encoding="utf-8"))
     ok = True
-    for r in ("/", "/vendor/three/build/three.module.js", "/vendor/web-ifc/web-ifc.wasm", "/vendor/pdfjs/build/pdf.mjs",
+    for r in ("/?t=" + i["token"], "/vendor/three/build/three.module.js", "/vendor/web-ifc/web-ifc.wasm", "/vendor/pdfjs/build/pdf.mjs",
               "/vendor/libredwg/dist/libredwg-web.js"):
         q = urllib.request.Request(f"http://127.0.0.1:{i['port']}{r}", headers={"Cookie": "mbv=" + i["token"]})
         n = len(urllib.request.urlopen(q, timeout=30).read())
-        print("  OK  ", r, n)
+        print("  OK  ", r.split("?")[0], n)
         ok = ok and n > 1000
 except Exception as e:  # noqa: BLE001
     print("  NO  ", e)

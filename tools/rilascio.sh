@@ -14,8 +14,11 @@ V=$(sed -n 's/^VERSION = "\(.*\)".*/\1/p' app.py | tr -d '\r'); C=$(git rev-pars
 git fetch -q; [ "$(git rev-parse origin/main)" = "$C" ] || { echo "FERMO: origin/main non e' questo commit"; exit 1; }
 LAV=$(mktemp -d); echo "MB Desk $V ($C), lavoro in $LAV"
 
+# MBV_RIPRENDI=1: la build di questa versione c'e' gia' ed e' stata collaudata (si era fermato un passo successivo)
+if [ -z "$MBV_RIPRENDI" ]; then
 "$P" tools/build_portable.py --no-publish > "$LAV/build.log" 2>&1 || { tail -n 20 "$LAV/build.log"; exit 1; }
 "$P" tools/build_setup.py > "$LAV/setup.log" 2>&1 || { tail -n 20 "$LAV/setup.log"; exit 1; }
+fi
 grep -q "\"$V\"" "$I/build.json"; test -s "$D/MBDesk-Setup-$V.exe"
 "$P" tools/check_vendor.py "$I/ui"
 diff -rq ui "$I/ui"
@@ -25,12 +28,14 @@ apri() { # cartella con manifest.json, altri argomenti: tutti i file devono apri
   node tests/test_all_formats.mjs "$(cygpath -w "$1")" --out "$(cygpath -w "$LAV/esito")" --timeout 900 "${@:2}" > "$LAV/apri.txt" 2>&1 || { grep "^\[" "$LAV/apri.txt"; echo "FERMO: un file non si apre"; exit 1; }
   grep "^\[" "$LAV/apri.txt"
 }
+if [ -z "$MBV_RIPRENDI" ]; then
 apri "$USERPROFILE/.mbvisual/formati-campioni-2" --only ifc,nwd,step,dwg,dxf,pdf,xlsx,docx,glb,skp,kmz,vsdx,epub,ipt,sldprt
 for f in "$@"; do
   echo "$f"; mkdir -p "$LAV/m"
   "$P" -c "import json,sys;json.dump({'items':[{'ext':sys.argv[2].rsplit('.',1)[-1].lower(),'cat':'navisworks','file':sys.argv[2]}]},open(sys.argv[1],'w'))" "$(cygpath -w "$LAV/m/manifest.json")" "$f"
   apri "$LAV/m"
 done
+fi
 "$P" tests/avvia_exe.py "$(cygpath -w "$D/MB Desk/MB Desk.exe")"
 
 echo "CONTROLLI SUPERATI: pubblico la $V"
