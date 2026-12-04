@@ -2173,3 +2173,10 @@ pezzo per nodo e colore, proprieta' in modello.props con indice modello.pidx. na
 alla selezione (`lazyProps`). La lettura e' un lavoro (`mbvisual/navis.py`), prima la richiesta unica poteva superare i 5 minuti di Edge.
 Cache TEMP/navisworks max 20 GB. Provati: 1399 ... X_00001 (63 M triangoli, 107 s; prima errore), UMMLULU TOTAL (54 M, 52 s; prima pagina ferma).
 Collaudo di tutti i formati del 04/12/2026: 925 su 949 (17 vogliono LibreOffice, 7 noti come impossibili).
+
+## NWD affollati e rilascio con controlli (04/12/2026, 1.6.33)
+3D-2D_Unificato.nwd dell'utente (186 MB, modello 3D + planimetria DWG: 2,2 milioni di nodi, 1,75 milioni di linee e punti senza nome)
+bloccava la pagina. nwd2mbv: oltre 400.000 nodi ("crowded") i nodi finali SENZA NOME confluiscono nel contenitore (geometria identica,
+257.000 nodi e 141.000 pezzi; le proprieta' della singola linea non si leggono piu'). Ora 74 s.
+RILASCI: usare SEMPRE `bash tools/rilascio.sh "<note>" [file...]` (build, librerie, file aperti davvero, avvio dell'exe, poi pubblicazione):
+si ferma da solo prima di pubblicare se un controllo fallisce.

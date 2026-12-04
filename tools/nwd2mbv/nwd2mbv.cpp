@@ -165,8 +165,13 @@ int main(int argc, char **argv) {
       }
       return n;
     };
-    auto setBig = [&](uint64_t n) {
-      big = n > BIG;
+    // modelli affollati (planimetrie DWG unite: milioni di linee e punti senza nome): i nodi finali senza nome confluiscono nel
+    // nodo che li contiene, altrimenti il visualizzatore avrebbe un oggetto per ogni linea
+    constexpr uint64_t CROWDED = 400'000;
+    bool crowded = false;
+    auto setBig = [&](uint64_t n, uint64_t paths) {
+      crowded = paths > CROWDED;
+      big = n > BIG || crowded;
       if (big) propsFile.open(std::filesystem::path(prefix).concat(".props"), std::ios::binary);
     };
     uint64_t nodeBase = 0, triangles = 0, skipped = 0;
@@ -191,33 +196,57 @@ int main(int argc, char **argv) {
              << num(rgb[1]) << "," << num(rgb[2]) << "],\"a\":" << num(alpha) << "}";
       firstMesh = false;
     };
-    struct { uint64_t node = 0; std::string kind; std::vector<float> pos; std::vector<uint32_t> idx; std::array<float, 4> c{}; } pend;
+    struct Piece { std::string kind; std::array<float, 4> c{}; std::vector<float> pos; std::vector<uint32_t> idx; };
+    std::vector<Piece> pend; // pezzi del nodo corrente, uno per tipo e colore
+    uint64_t pendNode = ~0ull;
     auto flushPending = [&] {
-      if (!pend.pos.empty()) put(pend.node, pend.kind.c_str(), pend.pos, pend.idx, pend.c.data(), pend.c[3]);
-      pend.pos.clear();
-      pend.idx.clear();
+      for (auto &q : pend)
+        if (!q.pos.empty()) put(pendNode, q.kind.c_str(), q.pos, q.idx, q.c.data(), q.c[3]);
+      pend.clear();
     };
     auto emit = [&](uint64_t node, const char *kind, const std::vector<float> &pos, const std::vector<uint32_t> &idx,
                     const float *rgb, float alpha) {
       if (!big) return put(node, kind, pos, idx, rgb, alpha);
       if (pos.empty() || idx.empty()) return;
+      if (node != pendNode) { flushPending(); pendNode = node; }
       std::array<float, 4> c{rgb[0], rgb[1], rgb[2], alpha};
-      if (pend.node != node || pend.kind != kind || pend.c != c || pend.pos.size() > 12'000'000) {
-        flushPending();
-        pend.node = node; pend.kind = kind; pend.c = c;
+      Piece *q = nullptr;
+      for (auto &x : pend) if (x.kind == kind && x.c == c) { q = &x; break; }
+      if (!q) { pend.push_back({kind, c, {}, {}}); q = &pend.back(); }
+      if (q->pos.size() > 12'000'000) {
+        put(node, kind, q->pos, q->idx, q->c.data(), q->c[3]);
+        q->pos.clear();
+        q->idx.clear();
       }
-      auto base = static_cast<uint32_t>(pend.pos.size() / 3);
-      pend.pos.insert(pend.pos.end(), pos.begin(), pos.end());
-      for (auto i : idx) pend.idx.push_back(base + i);
+      auto base = static_cast<uint32_t>(q->pos.size() / 3);
+      q->pos.insert(q->pos.end(), pos.begin(), pos.end());
+      for (auto k : idx) q->idx.push_back(base + k);
     };
-
-    // esporta un modello: gerarchia, proprieta' e geometria; rootParent = nodo che lo contiene (-1 = nessuno)
     size_t modelCount = 0;
     auto exportModel = [&](const nwd::Model &model, long long rootParent, double s,
                            const std::function<std::array<double, 16>(const nwd::Instance &, size_t)> &matrixOf) {
       ++modelCount;
+      // a quale nodo scritto corrisponde ogni percorso (nei modelli affollati i nodi finali senza nome = il loro contenitore)
+      const size_t np = model.paths.size();
+      std::vector<uint64_t> slot(np);
+      std::vector<char> drop(np, 0);
+      if (crowded) {
+        std::vector<char> parentOf(np, 0);
+        for (const auto &q : model.paths) if (q.parent != nwd::none && q.parent < np) parentOf[q.parent] = 1;
+        for (size_t p = 0; p < np; ++p) {
+          if (parentOf[p] || model.paths[p].parent == nwd::none) continue;
+          try {
+            auto ref = nwd::path_reference(model, static_cast<nwd::Id>(p));
+            drop[p] = str(model.graphs.at(ref.graph), nwd::resolve_object(model, ref).name).empty();
+          } catch (...) { drop[p] = 1; }
+        }
+      }
+      uint64_t kept = 0;
+      for (size_t p = 0; p < np; ++p) if (!drop[p]) slot[p] = kept++;
+      for (size_t p = 0; p < np; ++p) if (drop[p]) slot[p] = slot[model.paths[p].parent];
       // gerarchia: un nodo per ogni percorso del modello
-      for (size_t p = 0; p < model.paths.size(); ++p) {
+      for (size_t p = 0; p < np; ++p) {
+        if (drop[p]) continue;
         std::string name, cls;
         try {
           auto ref = nwd::path_reference(model, static_cast<nwd::Id>(p));
@@ -254,19 +283,19 @@ int main(int argc, char **argv) {
           }
           if (any && big) {
             std::string txt = "[" + one.str() + "]";
-            propsIndex.resize((nodeBase + p + 1) * 2, 0.0);
-            propsIndex[(nodeBase + p) * 2] = static_cast<double>(propsPos);
-            propsIndex[(nodeBase + p) * 2 + 1] = static_cast<double>(txt.size());
+            propsIndex.resize((nodeBase + slot[p] + 1) * 2, 0.0);
+            propsIndex[(nodeBase + slot[p]) * 2] = static_cast<double>(propsPos);
+            propsIndex[(nodeBase + slot[p]) * 2 + 1] = static_cast<double>(txt.size());
             propsFile.write(txt.data(), static_cast<std::streamsize>(txt.size()));
             propsPos += txt.size();
           } else if (any) {
-            props << (firstProp ? "" : ",") << "\"" << nodeBase + p << "\":[" << one.str() << "]";
+            props << (firstProp ? "" : ",") << "\"" << nodeBase + slot[p] << "\":[" << one.str() << "]";
             firstProp = false;
           }
         } catch (...) {
         }
         auto parent = model.paths[p].parent;
-        long long par = parent == nwd::none ? rootParent : static_cast<long long>(nodeBase + parent);
+        long long par = parent == nwd::none ? rootParent : static_cast<long long>(nodeBase + slot[parent]);
         nodes << (firstNode ? "" : ",") << "[" << par << ",\"" << esc(name) << "\",\"" << esc(cls) << "\"]";
         firstNode = false;
       }
@@ -302,7 +331,7 @@ int main(int argc, char **argv) {
               if (it->second[0] >= 0) { rgb[0] = it->second[0]; rgb[1] = it->second[1]; rgb[2] = it->second[2]; }
             }
           }
-          uint64_t node = nodeBase + (inst.path == nwd::none ? 0 : inst.path);
+          uint64_t node = nodeBase + (inst.path == nwd::none || inst.path >= np ? 0 : slot[inst.path]);
           std::vector<float> pos;
           std::vector<uint32_t> idx;
           float t[3];
@@ -397,7 +426,7 @@ int main(int argc, char **argv) {
           ++skipped;
         }
       }
-      nodeBase += model.paths.size();
+      nodeBase += kept;
     };
 
     std::string ext = input.extension().string();
@@ -439,10 +468,14 @@ int main(int argc, char **argv) {
         if (pn.model == nwd::none && !pn.status.empty() && pn.status != "loaded")
           std::cerr << "riferimento non caricato: " << pn.requested_path << " (" << pn.status << ")\n";
       }
-      uint64_t est = 0;
+      uint64_t est = 0, np = 0;
       for (const auto &pn : project.nodes)
-        if (pn.model != nwd::none && pn.source != nwd::none) est += estimate(project.sources[pn.source].scene->models[pn.model]);
-      setBig(est);
+        if (pn.model != nwd::none && pn.source != nwd::none) {
+          const auto &md = project.sources[pn.source].scene->models[pn.model];
+          est += estimate(md);
+          np += md.paths.size();
+        }
+      setBig(est, np);
       for (nwd::Id id = 0; id < project.nodes.size(); ++id) {
         const auto &pn = project.nodes[id];
         if (pn.model == nwd::none || pn.source == nwd::none) continue;
@@ -455,9 +488,9 @@ int main(int argc, char **argv) {
       options.threads = 4;
       nwd::Document document(input, options);
       auto scene = document.read_scene();
-      uint64_t est = 0;
-      for (const auto &model : scene.models) est += estimate(model);
-      setBig(est);
+      uint64_t est = 0, np = 0;
+      for (const auto &model : scene.models) { est += estimate(model); np += model.paths.size(); }
+      setBig(est, np);
       for (const auto &model : scene.models) {
         const double s = model.meters_per_unit > 0 ? model.meters_per_unit : 1.0;
         exportModel(model, -1, s, [&](const nwd::Instance &inst, size_t) { return nwd::world_matrix(model, inst); });
