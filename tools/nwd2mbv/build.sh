@@ -9,6 +9,7 @@ if [ ! -d "$SRC" ]; then
   mkdir -p ~/.mbvisual/src
   git clone --depth 1 https://github.com/1817716374/nwd-reader.git "$SRC"
 fi
+"$HOME/.mbvisual/venv/Scripts/python.exe" "$(cygpath -w "$(cd "$(dirname "$0")" && pwd)/patch_reader.py")" "$(cygpath -w "$SRC")"
 cmake -S "$SRC" -B "$SRC/build" -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$SRC/build" --parallel 8
 mkdir -p ~/.mbvisual/nwd

@@ -9,6 +9,7 @@ if [ ! -d "$SRC" ]; then
   mkdir -p ~/.mbvisual/src
   git clone --depth 1 https://github.com/1817716374/nwd-reader.git "$SRC"
 fi
+"${PYTHON:-python3}" "$(dirname "$0")/patch_reader.py" "$SRC"
 cmake -S "$SRC" -B "$SRC/build-mac" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_CXX_FLAGS="$XFLAGS"
 cmake --build "$SRC/build-mac" --parallel 8
 mkdir -p ~/.mbvisual/nwd

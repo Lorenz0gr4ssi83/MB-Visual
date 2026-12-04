@@ -2158,3 +2158,10 @@ La 1.6.29, costruita da un'altra sessione con una copia di ui/vendor SENZA le ca
 DWG, Excel... ed era finita in "App per PC". Ora `tools/check_vendor.py` ferma build_portable.py (prima della build, sulla build finita e
 prima di pubblicare) se manca un file di ui/vendor citato dal codice. ui/vendor si copia SEMPRE per intero (mai escludere dist/build).
 Prima di pubblicare aprire nella build vera almeno un IFC, un NWD, uno STEP, un DWG e un PDF.
+
+## NWD "non supportato" su percorsi lunghi e file in uso (04/12/2026, 1.6.31)
+Segnalazione dell'utente (PC di lavoro, dischi di rete). nwd2mbv falliva con "cannot open input" su: percorsi oltre ~240 caratteri (forma
+estesa di longpath: MinGW prendeva il "?" per un jolly -> `_dowildcard = 0`; std::filesystem::canonical non la regge) e file aperti in
+scrittura da un altro programma (mancava FILE_SHARE_WRITE). Le correzioni alla libreria stanno in `tools/nwd2mbv/patch_reader.py`,
+applicate da build.sh/build_mac.sh. Collaudo: `python tests/test_nwd.py <file.nwd>` (6 prove: percorsi fino a 773 caratteri, rete, in uso).
+Provati 25 NWD/NWF veri dell'utente fino a 156 MB. Un lettore esterno nuovo va SEMPRE provato con percorsi lunghi e di rete.

@@ -128,6 +128,8 @@ void transform(const std::array<double, 16> &m, double s, const float *p, float 
 } // namespace
 
 #ifdef _WIN32
+// niente caratteri jolly: MinGW prenderebbe il ? dei percorsi estesi (oltre 260 caratteri) per un jolly e rovinerebbe il nome
+extern "C" { int _dowildcard = 0; }
 int wmain(int argc, wchar_t **argv) {
 #else
 int main(int argc, char **argv) {
