@@ -3,7 +3,7 @@ import {
   api, baseName, button, confirmBox, dirName, el, extOf, fmtSize, isDesktop, modal, pickFiles, pickFolder,
   pickSavePath, readRange, toast, waitJob, WEB,
 } from "./core.js";
-import { licenseGate, showAccount, accountInfo, licenseReport, licenseChange, licenseNewKey, sendFeedback } from "./license.js";
+import { licenseGate, showAccount, accountInfo, licenseReport, licenseChange, licenseNewKey, sendFeedback, autoReport } from "./license.js";
 import { setupMobileQr } from "./mobileqr.js";
 import { initTouch, afterMount } from "./touch.js";
 import { attachSidePanels } from "./sidepanel.js";
@@ -620,6 +620,7 @@ async function openFile(path, forcedViewer = null, extraCtx = {}) {
   if (!forcedViewer && !WEB && TOOLS.onlyoffice && isOn("office") && OO_EXTS.has(ext) && ["docx", "sheet", "pptx", "office"].includes(viewer)) viewer = "oo";
   // Navisworks senza Navisworks: NWD e NWC si aprono nel visualizzatore 3D (lettore nwd2mbv)
   if (!forcedViewer && !WEB && TOOLS.nwdreader && ["nwd", "nwc", "nwf"].includes(ext)) viewer = "model3d";
+  else if (!WEB && ["nwd", "nwc", "nwf"].includes(ext)) autoReport(ext, "lettore NWD (nwd2mbv) non trovato in questa installazione");
   if (!forcedViewer) viewer = await gisViewer(path, ext, viewer);
   const view = el("div", { class: "view" });
   const tb = el("div", { class: "tb" });
@@ -705,6 +706,8 @@ async function gisViewer(path, ext, viewer) {
 
 export function showError(ctx, e) {
   trackError(ctx.tab?.viewer, e, ctx.cat ? ctx.ext : ""); // statistiche anonime: solo visualizzatore, tipo di errore ed estensione
+  // formati che dipendono da lettori esterni o dal PC (Navisworks, IFC): motivo tecnico mandato da solo a MB Desk Admin
+  if (["nwd", "nwc", "nwf", "ifc"].includes(ctx.ext)) import("./unsupported.js").then(u => autoReport(ctx.ext, (e?.name || "Errore") + ": " + u.cleanDetail(e, ctx.name))).catch(() => {});
   // al posto del messaggio di errore: schermata di recupero (cosa e' successo, cosa si e' salvato, Apri il recuperato...)
   return import("./viewers/recover.js").then(m => m.showRecovery(ctx, e)).then(a => { if (ctx.tab) ctx.tab.api = a || {}; }).catch(err => { console.error(err); showErrorPlain(ctx); });
 }

@@ -30,7 +30,7 @@ def _prune(keep):
 
 def read(path, update=None):
     exe = find_nwd2mbv()
-    if not exe:
+    if not exe or not os.path.exists(exe):
         raise RuntimeError(t("srv_server.lettore_navisworks_non_incluso_questa"))
     st = os.stat(path)
     # nella chiave anche la data del lettore: un lettore aggiornato rifa' la lettura
@@ -43,7 +43,10 @@ def read(path, update=None):
     else:
         log = out / "lettore.txt"
         with open(log, "wb") as f:
-            p = subprocess.Popen([exe, path, str(out / "modello")], stdout=f, stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
+            try:
+                p = subprocess.Popen([exe, path, str(out / "modello")], stdout=f, stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
+            except OSError as e:  # lettore bloccato (antivirus, criteri aziendali) o tolto dopo l'installazione
+                raise RuntimeError(t("srv_server.lettura_file_navisworks_non_riuscita") + f"avvio del lettore: {e}") from e
             while p.poll() is None:
                 time.sleep(0.2)
                 if update and bn.exists():
@@ -51,6 +54,6 @@ def read(path, update=None):
         if p.returncode != 0 or not js.exists():
             msg = log.read_bytes().decode("utf-8", "replace").strip()[-400:]
             shutil.rmtree(out, ignore_errors=True)
-            raise RuntimeError(t("srv_server.lettura_file_navisworks_non_riuscita") + (msg or f"codice {p.returncode}"))
+            raise RuntimeError(t("srv_server.lettura_file_navisworks_non_riuscita") + f"codice {p.returncode & 0xffffffff:#x}" + (f": {msg}" if msg else ""))
         _prune(out)
     return {"json": str(js), "bin": str(bn), "props": str(out / "modello.props"), "pidx": str(out / "modello.pidx")}

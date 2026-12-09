@@ -2180,3 +2180,10 @@ bloccava la pagina. nwd2mbv: oltre 400.000 nodi ("crowded") i nodi finali SENZA 
 257.000 nodi e 141.000 pezzi; le proprieta' della singola linea non si leggono piu'). Ora 74 s.
 RILASCI: usare SEMPRE `bash tools/rilascio.sh "<note>" [file...]` (build, librerie, file aperti davvero, avvio dell'exe, poi pubblicazione):
 si ferma da solo prima di pubblicare se un controllo fallisce.
+
+## Segnalazione automatica dei NWD/IFC che non si aprono (09/12/2026, 1.6.34)
+Su MB1060 (Windows 11 x64) i NWD danno "File non supportato" mentre sul Surface lo stesso file e la stessa 1.6.33 si aprono; le statistiche
+mostrano solo model3d|Error|nwd (33 volte su nwd/nwc/nwf), non il motivo. Ora app.js `showError` per nwd/nwc/nwf/ifc chiama
+`license.autoReport` (silenzioso, una volta per motivo, max 20 a sessione): /v1/request report con il motivo tecnico ripulito da nomi e
+percorsi (unsupported.cleanDetail) -> MB Desk Admin "Richieste" "[File non supportato] .nwd - [automatica] (motivo)". Anche lettore assente.
+navis.py: errore di avvio del lettore (antivirus/criteri) e codice di uscita in esadecimale nel messaggio. Da leggere: /admin/requests.

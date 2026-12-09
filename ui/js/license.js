@@ -153,6 +153,16 @@ export async function sendFeedback({ topic, title, intro, placeholder, ext, deta
   return false;
 }
 
+// segnalazione automatica e silenziosa di un file che non si apre (solo il motivo tecnico gia' ripulito da nomi e percorsi):
+// serve a capire i guasti che capitano solo su un PC (antivirus, rete, cartelle) senza chiedere nulla all'utente
+const autoSent = new Set();
+export async function autoReport(ext, detail) {
+  const k = ext + "|" + detail;
+  if (WEB || autoSent.has(k) || autoSent.size > 20) return;
+  autoSent.add(k);
+  try { await remote("request", { type: "report", topic: "unsupported", message: "[automatica]", ext, detail }); } catch { /* senza rete o licenza: niente */ }
+}
+
 async function changeFromAccount() {
   const ta = el("textarea", { rows: 3, class: "field", style: { width: "100%" }, placeholder: tr("license.quale_dispositivo_cambi_perche_es") });
   const ok = await modal(tr("license.cambio_pc_cellulare_2"), el("div", { style: { display: "grid", gap: "8px", minWidth: "400px" } },
