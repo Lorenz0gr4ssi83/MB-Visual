@@ -2187,3 +2187,13 @@ mostrano solo model3d|Error|nwd (33 volte su nwd/nwc/nwf), non il motivo. Ora ap
 `license.autoReport` (silenzioso, una volta per motivo, max 20 a sessione): /v1/request report con il motivo tecnico ripulito da nomi e
 percorsi (unsupported.cleanDetail) -> MB Desk Admin "Richieste" "[File non supportato] .nwd - [automatica] (motivo)". Anche lettore assente.
 navis.py: errore di avvio del lettore (antivirus/criteri) e codice di uscita in esadecimale nel messaggio. Da leggere: /admin/requests.
+
+## Aggiornamento incompleto: _internal nuovo con MB Desk.exe vecchio (09/12/2026, 1.6.34) - CAUSA DI "NWD NON SUPPORTATO" SU MB1060
+Segnalazione da MB1060: "model3d: lavoro sconosciuto" = pagina 1.6.33 che aspetta un lavoro (api/job) da un motore vecchio che non lo
+crea. Il codice Python sta DENTRO "MB Desk.exe" (PYZ di PyInstaller), l'interfaccia e build.json in _internal. Lo script di
+aggiornamento da "App per PC" copiava _internal e poi l'exe con robocopy /R:90: con un'altra copia di MB Desk aperta (I Saggi avvia
+"MB Desk.exe --browser --no-open" in sottofondo, servizio miniature, motori) l'exe restava VECCHIO senza errori, e la barra di stato
+(build.json) diceva la versione nuova. Correzioni in update.py: `_close_others` (taskkill di tutte le copie di MB Desk.exe/MBVisual.exe
+prima di copiare, anche prima del setup da GitHub), riga ATTENZIONE nel registro se robocopy fallisce, `RUNNING_VERSION` (= VERSION di
+app.py, impostata in main) usata da `current()`: se build.json e' piu' nuova si dichiara la versione del motore (+ "incompleto"), cosi'
+l'aggiornamento si ripropone e ripara da solo.

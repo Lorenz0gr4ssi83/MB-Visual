@@ -52,10 +52,18 @@ def _read_json(p: Path):
         return None
 
 
+# versione del motore davvero in esecuzione (app.py VERSION, dentro "MB Desk.exe"). build.json sta in _internal: se un
+# aggiornamento ha sostituito _internal ma non l'eseguibile (bloccato da un'altra copia aperta, es. avviata da I Saggi), la
+# versione del motore e' piu' vecchia: si dichiara quella, cosi' l'aggiornamento si ripropone e ripara (04-09/12/2026, MB1060)
+RUNNING_VERSION = None
+
+
 def current() -> dict:
     """Versione e build in uso."""
     b = _read_json(RES_DIR / "build.json")
     if b:
+        if FROZEN and RUNNING_VERSION and b.get("versione") != RUNNING_VERSION:
+            return {**b, "versione": RUNNING_VERSION, "interfaccia": b.get("versione"), "incompleto": True}
         return b
     m = re.search(r'^VERSION = "([^"]+)"', (APP_DIR / "app.py").read_text(encoding="utf-8"), re.M) if (APP_DIR / "app.py").exists() else None
     return {"versione": m.group(1) if m else "?", "build": "sviluppo" if not FROZEN else "?"}
@@ -403,6 +411,14 @@ def _github_latest():
             "url": asset["browser_download_url"], "byte": asset.get("size", 0), "note": rel.get("body", "")}
 
 
+def _close_others(log) -> list:
+    """Altre copie di MB Desk ancora aperte (avviate da altri programmi in sottofondo, servizio delle miniature, motori dei
+    lavori): tengono bloccato "MB Desk.exe" e l'aggiornamento lo lasciava vecchio con _internal nuovo. Si chiudono prima."""
+    return [f'echo %date% %time% chiusura delle altre copie di MB Desk >> "{log}"'] + [
+        '"%SystemRoot%\\System32\\taskkill.exe" /F /T /IM "' + n + f'" >> "{log}" 2>&1' for n in (EXE, OLD_EXE)] + [
+        r'"%SystemRoot%\System32\ping.exe" -n 3 127.0.0.1 >nul']
+
+
 def _relaunch_lines(exe, log) -> list:
     """Righe finali dello script di aggiornamento: riavvio dell'app con registro dei passi. Prima "start", poi, se dopo
     20 s MB Desk non e' partita, un secondo tentativo tramite Esplora risorse (processo del desktop, fuori da ogni
@@ -463,6 +479,7 @@ def _apply_github(rel: dict, update=None) -> dict:
         "@echo off", "chcp 65001 >nul",
         ":attesa",
         rf'"%SystemRoot%\System32\tasklist.exe" /FI "PID eq {pid}" 2>nul | "%SystemRoot%\System32\find.exe" "{pid}" >nul && ("%SystemRoot%\System32\ping.exe" -n 2 127.0.0.1 >nul & goto attesa)',
+        *_close_others(str(LOG)),
         f'"{setup}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG="{LOG}"',
         *_relaunch_lines(exe, str(LOG)),
     ]) + "\r\n", encoding="utf-8", newline="")
@@ -575,8 +592,10 @@ def apply(update=None) -> dict:
         "@echo off", "chcp 65001 >nul",
         ":attesa",
         rf'"%SystemRoot%\System32\tasklist.exe" /FI "PID eq {pid}" 2>nul | "%SystemRoot%\System32\find.exe" "{pid}" >nul && ("%SystemRoot%\System32\ping.exe" -n 2 127.0.0.1 >nul & goto attesa)',
+        *_close_others(log),
         f'robocopy "{STAGING / "_internal"}" "{APP_DIR / "_internal"}" /MIR /R:5 /W:2 /NP /NFL /NDL >> "{log}"',
         f'robocopy "{STAGING}" "{APP_DIR}" "{EXE}" LEGGIMI.txt /R:90 /W:2 /NP /NFL /NDL >> "{log}"',
+        f'if errorlevel 8 echo %date% %time% ATTENZIONE: "{EXE}" non sostituito >> "{log}"',
         *_relaunch_lines(APP_DIR / EXE, log),
     ]) + "\r\n", encoding="utf-8", newline="")
     _run_detached(cmd)

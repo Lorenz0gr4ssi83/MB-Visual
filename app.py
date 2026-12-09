@@ -259,6 +259,8 @@ def _bring_front(window):
 
 
 def main():
+    from mbvisual import update as _upd
+    _upd.RUNNING_VERSION = VERSION  # motore davvero in uso: se _internal e' piu' nuova l'aggiornamento era incompleto (update.current)
     files = [os.path.abspath(a) for a in sys.argv[1:] if not a.startswith("--") and os.path.exists(a)]
     if files and "--browser" not in sys.argv and _hand_off(files):
         return
